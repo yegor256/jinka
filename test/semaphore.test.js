@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Yegor Bugayenko
 // SPDX-License-Identifier: MIT
 
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, writeFile, readFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,5 +45,22 @@ describe('semaphore', () => {
     await s.acquire();
     s.release();
     await promiseThat('semaphore was not acquired again', semaphore(file).acquire(), fulfilled());
+  });
+  it('starts when the file records a process that is not running', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'jinka-')), `${randomUUID()}.txt`);
+    await writeFile(file, String(spawnSync(process.execPath, ['-e', '']).pid));
+    await promiseThat('semaphore was not acquired over a stale file', semaphore(file).acquire(), fulfilled());
+    assertThat('stale process identifier was not replaced', await readFile(file, 'utf8'), equalTo(String(process.pid)));
+  });
+  it('refuses to start when the file records a running process', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'jinka-')), `${randomUUID()}.txt`);
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)']);
+    try {
+      await writeFile(file, String(child.pid));
+      await promiseThat('semaphore was acquired while another process runs', semaphore(file).acquire(), rejected());
+      assertThat('file of a running process was changed', await readFile(file, 'utf8'), equalTo(String(child.pid)));
+    } finally {
+      child.kill();
+    }
   });
 });
