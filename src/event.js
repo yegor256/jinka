@@ -50,7 +50,16 @@ export const event = (line, count) => {
     if (json.type === 'item.completed' && json.item?.type === 'agent_message') {
       return String(json.item.text ?? '');
     }
-    return '';
+    if (json.type === 'message_end' && json.message?.role === 'assistant') {
+      if (json.message.stopReason === 'error' || json.message.stopReason === 'aborted') {
+        return json.message.errorMessage ?? '';
+      }
+      if (json.message.stopReason === 'stop') {
+        const text = json.message.content.filter((p) => p.type === 'text').map((p) => p.text).join('\n').trim();
+        return text.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i)?.[1] ?? text;
+      }
+    }
+    return undefined;
   };
   const answer = (text) => {
     try {
@@ -69,6 +78,12 @@ export const event = (line, count) => {
     }
     if (json.type === 'item.completed' && json.item?.type === 'agent_message') {
       return first(answer(String(json.item.text ?? '')).summary);
+    }
+    if (json.type === 'message_end') {
+      return first(answer(final(json) ?? '').summary);
+    }
+    if (json.type === 'tool_execution_start') {
+      return first(String(json.args?.i ?? json.toolName ?? ''));
     }
     if (json.type === 'item.started' && json.item?.type === 'command_execution') {
       return program(String(json.item.command ?? ''));
@@ -89,19 +104,17 @@ export const event = (line, count) => {
         return line.trim();
       }
     },
-    summary: () => {
+    result: () => {
       try {
-        return first(answer(final(JSON.parse(line))).summary);
+        const text = final(JSON.parse(line));
+        if (text !== undefined) {
+          const { summary, link } = answer(text);
+          return { summary: first(summary), link: link.match(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(?:issues|pull)\/\d+/)?.[0] ?? '' };
+        }
       } catch {
-        return '';
+        return undefined;
       }
-    },
-    link: () => {
-      try {
-        return (answer(final(JSON.parse(line))).link.match(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(?:issues|pull)\/\d+/) ?? [''])[0];
-      } catch {
-        return '';
-      }
+      return undefined;
     }
   });
 };

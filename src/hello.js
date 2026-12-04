@@ -12,7 +12,7 @@ export const hello = (engine, notice) => Object.freeze({
     child.stdin.end('Tell me, who you are, in a very short single sentence.');
     child.stderr.resume();
     createInterface({ input: child.stdout }).on('line', (line) => {
-      answer[0] = event(line, 0).summary() || answer[0];
+      answer[0] = event(line, 0).result()?.summary || answer[0];
     });
     child.on('error', (e) => (signal.aborted ? resolve() : reject(new Error(`Cannot start the agent "${child.spawnfile}": ${e.message}`))));
     child.on('close', (code) => {

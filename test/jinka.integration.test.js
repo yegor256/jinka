@@ -180,6 +180,23 @@ describe('jinka command', () => {
       containsString('exec --json')
     );
   });
+  it('runs a wish with the omp engine using the supplied agent executable', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'jinka-'));
+    const wishes = join(home, 'wishes');
+    await mkdir(wishes);
+    await writeFile(join(wishes, 'review.md'), 'Review the latest change.');
+    const run = spawnSync(process.execPath, [
+      'bin/jinka.js', '--home', home, '--engine', 'omp', '--agent', await script(0).path(),
+      '--model', 'test-model', '--effort', 'low', '--limit', '1', '--threads', '1', '--slack', '0', '--no-tui'
+    ], { encoding: 'utf8', timeout: 5000 });
+    assertThat(run.stderr, run.status, equalTo(0));
+    const logs = join(home, 'logs');
+    const [file] = await readdir(logs);
+    const output = await readFile(join(logs, file), 'utf8');
+    assertThat('agent did not receive the wish', output, containsString('Review the latest change.'));
+    assertThat('agent was not started in omp JSON print mode', output, containsString('--print --mode json'));
+    assertThat('model and thinking level did not reach omp', output, containsString('--model test-model --thinking low'));
+  });
   it('refuses to start when the pid file already exists', async () => {
     const pid = join(await mkdtemp(join(tmpdir(), 'jinka-')), 'pid.txt');
     await writeFile(pid, randomUUID());
