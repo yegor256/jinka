@@ -40,6 +40,26 @@ describe('genie', () => {
       equalTo(`Finished with code ${code}`)
     );
   });
+  it('clears an earlier omp issue link when the final answer has none', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'jinka-'));
+    await writeFile(join(dir, 'review.md'), 'Review the issue.');
+    const ended = (text) => JSON.stringify({
+      type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [{ type: 'text', text }] }
+    });
+    const output = [
+      ended('Checking https://github.com/foo/bar/issues/7'),
+      ended(JSON.stringify({ summary: 'No changes.', link: '' })),
+      JSON.stringify({ type: 'agent_end' })
+    ].join('\n');
+    const engine = {
+      lines: () => [],
+      start: (args, signal, cwd) => agent(process.execPath).start(['-e', 'process.stdin.resume(); console.log(process.argv[1])', output], signal, cwd)
+    };
+    const { summary, link } = await genie(
+      engine, disk(dir, join(dir, 'logs'), join(dir, 'memory'), { size: () => 1 }), temp(join(dir, 'temp')), { add: () => {} }, model
+    ).run(wish(dir, 'review.md', new Map()), row([], 0), AbortSignal.timeout(5000));
+    assertThat({ summary, link }, equalTo({ summary: 'No changes.', link: '' }));
+  });
   it('asks the agent to finish with one sentence about what it did', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'jinka-'));
     const lines = [];

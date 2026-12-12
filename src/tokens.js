@@ -19,6 +19,9 @@ export const tokens = () => {
         if (json.type === 'turn.completed' && json.usage !== undefined) {
           messages.set(Symbol('turn'), (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0));
         }
+        if (json.type === 'message_end' && json.message?.role === 'assistant' && typeof json.message.usage?.totalTokens === 'number') {
+          messages.set(Symbol('message'), json.message.usage.totalTokens);
+        }
       } catch {
         return;
       }
