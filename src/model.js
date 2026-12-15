@@ -10,6 +10,9 @@ export const model = () => {
         if (json.type === 'system' && json.subtype === 'init' && typeof json.model === 'string') {
           names.push(json.model);
         }
+        if (json.type === 'message_end' && json.message?.role === 'assistant' && typeof json.message.model === 'string') {
+          names.push(json.message.model);
+        }
       } catch {
         return;
       }

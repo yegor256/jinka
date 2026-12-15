@@ -6,6 +6,14 @@ import { assertThat, equalTo } from 'hamjest';
 import { event } from '../src/event.js';
 
 describe('event', () => {
+  it('reads the omp final answer without treating tool output or reasoning as the answer', () => {
+    const text = '```json\n{"summary":"Fixed the build.","link":"https://github.com/foo/bar/pull/42"}\n```';
+    const content = [{ type: 'thinking', thinking: 'Not the answer' }, { type: 'text', text }];
+    const ended = (role, stopReason) => event(JSON.stringify({ type: 'message_end', message: { role, stopReason, content } }), 1);
+    assertThat(ended('toolResult', 'stop').result(), equalTo(undefined));
+    assertThat(ended('assistant', 'toolUse').result(), equalTo(undefined));
+    assertThat(ended('assistant', 'stop').result(), equalTo({ summary: 'Fixed the build.', link: 'https://github.com/foo/bar/pull/42' }));
+  });
   it('names the program of a shell command without description', () => {
     const line = JSON.stringify({
       type: 'assistant',
@@ -140,27 +148,27 @@ describe('event', () => {
   it('summarizes the final result by its first line', () => {
     const text = `Fixed the parser ${Math.random()}`;
     const line = JSON.stringify({ type: 'result', subtype: 'success', result: `\n${text}\nDetails` });
-    assertThat('result was not summarized', event(line, 7).summary(), equalTo(text));
+    assertThat('result was not summarized', event(line, 7).result().summary, equalTo(text));
   });
   it('summarizes nothing for an assistant message', () => {
     const line = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'Reading ü' }] } });
-    assertThat('assistant message was summarized', event(line, 7).summary(), equalTo(''));
+    assertThat('assistant message was summarized', event(line, 7).result(), equalTo(undefined));
   });
   it('summarizes nothing for a broken line', () => {
-    assertThat('broken line was summarized', event('{ not json ж', 3).summary(), equalTo(''));
+    assertThat('broken line was summarized', event('{ not json ж', 3).result(), equalTo(undefined));
   });
   it('finds the link to the pull request in the final result', () => {
     const url = `https://github.com/z-${Math.floor(Math.random() * 1000)}/ü-x/pull/${Math.floor(Math.random() * 1000)}`;
     const line = JSON.stringify({ type: 'result', subtype: 'success', result: `Merged it\n${url}\n` });
-    assertThat('link was not found', event(line, 7).link(), equalTo(url));
+    assertThat('link was not found', event(line, 7).result().link, equalTo(url));
   });
   it('finds no link in a final result without a url', () => {
     const line = JSON.stringify({ type: 'result', subtype: 'success', result: 'Did nothing ж\nhttps://example.com/a/b/pull/7' });
-    assertThat('link was found where none was', event(line, 7).link(), equalTo(''));
+    assertThat('link was found where none was', event(line, 7).result().link, equalTo(''));
   });
   it('finds no link in an assistant message', () => {
     const line = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'see https://github.com/a/b/issues/3' }] } });
-    assertThat('link was found in an assistant message', event(line, 7).link(), equalTo(''));
+    assertThat('link was found in an assistant message', event(line, 7).result(), equalTo(undefined));
   });
   it('reports a message of codex by its first line', () => {
     const line = JSON.stringify({ type: 'item.completed', item: { id: 'item_3', type: 'agent_message', text: '\nLooking at the tests ü\nmore' } });
@@ -185,22 +193,22 @@ describe('event', () => {
   it('summarizes a message of codex by its first line', () => {
     const text = `Closed the issue ${Math.random()}`;
     const line = JSON.stringify({ type: 'item.completed', item: { id: 'item_9', type: 'agent_message', text: `${text}\nhttps://github.com/a/b/issues/3` } });
-    assertThat('codex message was not summarized', event(line, 7).summary(), equalTo(text));
+    assertThat('codex message was not summarized', event(line, 7).result().summary, equalTo(text));
   });
   it('finds the link to the issue in a message of codex', () => {
     const url = `https://github.com/q-${Math.floor(Math.random() * 1000)}/ж/issues/${Math.floor(Math.random() * 1000)}`;
     const line = JSON.stringify({ type: 'item.completed', item: { id: 'item_9', type: 'agent_message', text: `Closed it\n${url}` } });
-    assertThat('link was not found in a codex message', event(line, 7).link(), equalTo(url));
+    assertThat('link was not found in a codex message', event(line, 7).result().link, equalTo(url));
   });
   it('summarizes the final result by the summary field of its json', () => {
     const text = `Fixed the parser ${Math.random()} ü`;
     const line = JSON.stringify({ type: 'result', subtype: 'success', result: JSON.stringify({ summary: text, link: '' }) });
-    assertThat('summary field was not used', event(line, 7).summary(), equalTo(text));
+    assertThat('summary field was not used', event(line, 7).result().summary, equalTo(text));
   });
   it('summarizes a message of codex by the summary field of its json', () => {
     const text = `Closed the issue ${Math.random()} ж`;
     const line = JSON.stringify({ type: 'item.completed', item: { id: 'item_4', type: 'agent_message', text: JSON.stringify({ summary: text, link: '' }) } });
-    assertThat('summary field of codex was not used', event(line, 7).summary(), equalTo(text));
+    assertThat('summary field of codex was not used', event(line, 7).result().summary, equalTo(text));
   });
   it('reports the final result by the summary field of its json', () => {
     const text = `Audited the dependencies ${Math.random()} ж`;
@@ -215,15 +223,15 @@ describe('event', () => {
   it('summarizes a final result that is json without a summary by its text', () => {
     const text = `${Math.floor(Math.random() * 1000)}`;
     const line = JSON.stringify({ type: 'result', subtype: 'success', result: text });
-    assertThat('json without a summary was lost', event(line, 7).summary(), equalTo(text));
+    assertThat('json without a summary was lost', event(line, 7).result().summary, equalTo(text));
   });
   it('takes the link from the link field of the json, not from the summary', () => {
     const url = `https://github.com/w-${Math.floor(Math.random() * 1000)}/ü/pull/${Math.floor(Math.random() * 1000)}`;
     const line = JSON.stringify({ type: 'result', subtype: 'success', result: JSON.stringify({ summary: 'Followed https://github.com/a/b/issues/1 to fix it', link: url }) });
-    assertThat('link field was not used', event(line, 7).link(), equalTo(url));
+    assertThat('link field was not used', event(line, 7).result().link, equalTo(url));
   });
   it('finds no link when the link field of the json is not a url', () => {
     const line = JSON.stringify({ type: 'result', subtype: 'success', result: JSON.stringify({ summary: 'See https://github.com/a/b/issues/5', link: 'none ж' }) });
-    assertThat('link was found where the field had none', event(line, 7).link(), equalTo(''));
+    assertThat('link was found where the field had none', event(line, 7).result().link, equalTo(''));
   });
 });

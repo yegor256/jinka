@@ -25,8 +25,7 @@ export const genie = (engine, disk, temp, meter, model) => Object.freeze({
     child.stdin.end(prompt);
     child.stdout.pipe(log, { end: false });
     child.stderr.pipe(log, { end: false });
-    let summary = '';
-    let link = '';
+    let result = { summary: '', link: '' };
     const usage = tokens();
     const m = model();
     let count = 0;
@@ -38,9 +37,9 @@ export const genie = (engine, disk, temp, meter, model) => Object.freeze({
       meter.add(line);
       usage.add(line);
       m.add(line);
-      summary = event(line, count).summary() || summary;
-      link = event(line, count).link() || link;
-      const text = event(line, count).text();
+      const current = event(line, count);
+      result = current.result() ?? result;
+      const text = current.text();
       if (text !== '') {
         row.show(text);
       }
@@ -51,7 +50,7 @@ export const genie = (engine, disk, temp, meter, model) => Object.freeze({
           reject(new Error(`Cannot start the agent "${child.spawnfile}": ${e.message}`));
         }
       });
-      child.on('close', (code) => log.end(() => resolve({ code: code ?? 1, summary, link, tokens: usage.text(), model: m.text() })));
+      child.on('close', (code) => log.end(() => resolve({ code: code ?? 1, ...result, tokens: usage.text(), model: m.text() })));
     });
   })
 });

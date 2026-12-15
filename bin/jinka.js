@@ -12,6 +12,7 @@ import { wishes } from '../src/wishes.js';
 import { agent } from '../src/agent.js';
 import { claude } from '../src/claude.js';
 import { codex } from '../src/codex.js';
+import { omp } from '../src/omp.js';
 import { genie } from '../src/genie.js';
 import { disk } from '../src/disk.js';
 import { temp } from '../src/temp.js';
@@ -75,6 +76,7 @@ const bounded = (text) => {
   }
   return number;
 };
+const engines = { claude, codex, omp };
 const program = new Command()
   .name('jinka')
   .description(`${pkg.description} (${pkg.version})`)
@@ -90,7 +92,7 @@ const program = new Command()
   .addOption(new Option('--skill <dir>', 'directory with the plugin of skills that the agent loads').default(join(root, 'plugin'), 'skills bundled with jinka'))
   .option('--slack <sec>', 'how many seconds a thread rests after a wish before it takes the next wish', natural, 5)
   .addOption(new Option('--temp <dir>', 'directory where every run of a wish gets its own temporary directory, deleted once the run ends (default: temp inside the home)'))
-  .addOption(new Option('--engine <name>', 'kind of agent to run, guessed from the name of the agent executable when not given').choices(['claude', 'codex']))
+  .addOption(new Option('--engine <name>', 'kind of agent to run, guessed from the name of the agent executable when not given').choices(Object.keys(engines)))
   .addOption(new Option('--agent <cmd>', 'agent executable to run').default('', 'the name of the engine'))
   .option('--interval <ms>', 'how often the wishes directory is scanned', positive, 5000)
   .option('--pause <ms>', 'how long a capitalized wish that was there at startup waits after a success before it runs again', positive, 60000)
@@ -117,13 +119,14 @@ await s.acquire().catch((e) => {
 });
 process.on('exit', () => s.release());
 const dir = resolve(values.wishes);
-const engine = values.engine ?? (parse(values.agent).name === 'codex' ? 'codex' : 'claude');
+const name = parse(values.agent).name;
+const engine = values.engine ?? (Object.hasOwn(engines, name) ? name : 'claude');
 const a = values.agent === '' ? engine : values.agent;
 const t = tokens();
 const q = quota();
 const c = crew(values.threads, limit, { warn: (text) => screen.notice().warn(text) });
 const sessions = join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'sessions');
-const e = (engine === 'codex' ? codex : claude)(agent(a), values.model, values.effort, resolve(values.skill));
+const e = engines[engine](agent(a), values.model, values.effort, resolve(values.skill));
 const d = disk(dir, resolve(values.logs), resolve(values.memory), c);
 const j = jobs(genie(e, d, temp(resolve(values.temp)), meters([t, engine === 'codex' ? rollouts(q, sessions) : q]), engine === 'codex' ? () => recorded(model(), sessions) : model));
 const f = freeze(c, { warn: (text) => screen.notice().warn(text) }, () => quit(0));
