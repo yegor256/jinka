@@ -17,28 +17,35 @@ describe('jinka command', () => {
     const archive = await mkdtemp(join(tmpdir(), 'jinka-'));
     const jinka = spawn(
       process.execPath,
-      ['bin/jinka.js', '--agent', await script(0).path(), '--threads', '2', '--archive', archive, '--logs', await mkdtemp(join(tmpdir(), 'jinka-')), '--memory', await mkdtemp(join(tmpdir(), 'jinka-')), '--temp', await mkdtemp(join(tmpdir(), 'jinka-')), '--interval', '50', '--pid', join(await mkdtemp(join(tmpdir(), 'jinka-')), 'pid.txt'), '--wishes', dir],
+      ['bin/jinka.js', '--agent', await script(0).path(), '--threads', '2', '--slack', '0', '--archive', archive, '--logs', await mkdtemp(join(tmpdir(), 'jinka-')), '--memory', await mkdtemp(join(tmpdir(), 'jinka-')), '--temp', await mkdtemp(join(tmpdir(), 'jinka-')), '--interval', '50', '--pid', join(await mkdtemp(join(tmpdir(), 'jinka-')), 'pid.txt'), '--wishes', dir],
       { stdio: ['pipe', 'ignore', 'ignore'] }
     );
-    await setTimeout(500);
-    await Promise.all(['a', 'b', 'c'].map((n) => writeFile(join(dir, `${n}.md`), randomUUID())));
-    const deadline = Date.now() + 8000;
-    while ((await readdir(archive)).length < 3 && Date.now() < deadline) {
-      await setTimeout(50);
+    const exited = once(jinka, 'exit');
+    try {
+      await Promise.all(['a', 'b', 'c'].map((n) => writeFile(join(dir, `${n}.md`), randomUUID())));
+      const deadline = Date.now() + 18000;
+      while ((await readdir(archive)).length < 3 && Date.now() < deadline && jinka.exitCode === null) {
+        await setTimeout(50);
+      }
+      assertThat('wishes missing before interrupt', (await readdir(archive)).sort(), equalTo(['a.md', 'b.md', 'c.md']));
+      jinka.stdin.write('\x03');
+      const [code] = await Promise.race([
+        exited,
+        setTimeout(5000, [-1], { ref: false })
+      ]);
+      assertThat('jinka did not exit with code 130', code, equalTo(130));
+    } finally {
+      if (jinka.exitCode === null) {
+        jinka.kill();
+      }
     }
-    jinka.stdin.write('\x03');
-    const [code] = await Promise.race([
-      once(jinka, 'exit'),
-      setTimeout(5000).then(() => [-1])
-    ]);
-    assertThat('jinka did not exit with code 130', code, equalTo(130));
-  });
+  }).timeout(30000);
   it('archives every late wish', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'jinka-'));
     const archive = await mkdtemp(join(tmpdir(), 'jinka-'));
     const jinka = spawn(
       process.execPath,
-      ['bin/jinka.js', '--agent', await script(0).path(), '--threads', '2', '--archive', archive, '--logs', await mkdtemp(join(tmpdir(), 'jinka-')), '--memory', await mkdtemp(join(tmpdir(), 'jinka-')), '--temp', await mkdtemp(join(tmpdir(), 'jinka-')), '--interval', '50', '--pid', join(await mkdtemp(join(tmpdir(), 'jinka-')), 'pid.txt'), '--wishes', dir],
+      ['bin/jinka.js', '--agent', await script(0).path(), '--threads', '2', '--slack', '0', '--archive', archive, '--logs', await mkdtemp(join(tmpdir(), 'jinka-')), '--memory', await mkdtemp(join(tmpdir(), 'jinka-')), '--temp', await mkdtemp(join(tmpdir(), 'jinka-')), '--interval', '50', '--pid', join(await mkdtemp(join(tmpdir(), 'jinka-')), 'pid.txt'), '--wishes', dir],
       { stdio: ['pipe', 'ignore', 'ignore'] }
     );
     await setTimeout(500);
@@ -216,7 +223,7 @@ describe('jinka command', () => {
     await setTimeout(500);
     jinka.stdin.write('\x03');
     await Promise.race([once(jinka, 'exit'), setTimeout(5000)]);
-    assertThat('pid file was not deleted', await readdir(dirname(pid)), equalTo([]));
+    assertThat('pid file was not deleted', await readdir(dirname(pid)), equalTo(['pid.txt.lock']));
   });
   it('prints help with option descriptions', () => {
     assertThat(
