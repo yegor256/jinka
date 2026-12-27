@@ -101,6 +101,7 @@ const program = new Command()
   .option('--throttle <percent>', 'how much of the agent quota, in percent, must be left in every window before a new job starts', percent, 15)
   .addOption(new Option('--protocol <file>', 'file where the entire protocol of the run is saved (default: protocols/YYYY-MM-DD-HH-MM.txt inside the home, the time of start)'))
   .addOption(new Option('--pid <file>', 'file that exists while jinka runs, so that a second jinka refuses to start (default: pid.txt inside the home)'))
+  .option('--force', 'delete the PID file at startup if it exists, which is safe only when no other jinka is running')
   .option('--no-color', 'paint nothing in the terminal, which a non-empty NO_COLOR environment variable also does')
   .option('--no-tui', 'print only the protocol, without the status bars and the list of threads')
   .addOption(new Option('--limit <n>', 'how many jobs start before jinka waits for them to finish and quits').argParser(positive).default(Infinity, 'unlimited'))
@@ -113,6 +114,9 @@ for (const name of ['wishes', 'archive', 'logs', 'memory', 'temp']) {
 values.protocol ??= join(home, 'protocols', `${[start.getFullYear(), start.getMonth() + 1, start.getDate(), start.getHours(), start.getMinutes()].map((n) => String(n).padStart(2, '0')).join('-')}.txt`);
 values.pid ??= join(home, 'pid.txt');
 const s = semaphore(resolve(values.pid));
+if (values.force) {
+  s.release();
+}
 await s.acquire().catch((e) => {
   console.error(e.message);
   process.exit(1);

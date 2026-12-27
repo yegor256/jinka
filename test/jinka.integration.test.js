@@ -206,6 +206,21 @@ describe('jinka command', () => {
       equalTo(1)
     );
   });
+  it('starts over a stale pid file when forced', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'jinka-'));
+    const pid = join(await mkdtemp(join(tmpdir(), 'jinka-')), 'pid.txt');
+    await writeFile(join(dir, 'a.md'), randomUUID());
+    await writeFile(pid, randomUUID());
+    assertThat(
+      'jinka did not start over a stale pid file',
+      spawnSync(
+        process.execPath,
+        ['bin/jinka.js', '--force', '--agent', await script(0).path(), '--limit', '1', '--slack', '0', '--home', await mkdtemp(join(tmpdir(), 'jinka-')), '--interval', '50', '--pid', pid, '--wishes', dir],
+        { encoding: 'utf8', timeout: 10000 }
+      ).status,
+      equalTo(0)
+    );
+  });
   it('deletes the pid file after an interrupt', async () => {
     const pid = join(await mkdtemp(join(tmpdir(), 'jinka-')), 'pid.txt');
     const jinka = spawn(
@@ -257,7 +272,7 @@ describe('jinka command', () => {
     assertThat(
       'help did not sort its options alphabetically',
       spawnSync(process.execPath, ['bin/jinka.js', '--help'], { encoding: 'utf8', timeout: 5000 }).stdout,
-      matchesPattern(/--agent[^]*--archive[^]*--effort[^]*--engine[^]*--interval[^]*--limit[^]*--logs[^]*--memory[^]*--model[^]*--no-color[^]*--no-tui[^]*--pause[^]*--pid[^]*--skill[^]*--slack[^]*--temp[^]*--threads[^]*--throttle[^]*--wishes/)
+      matchesPattern(/--agent[^]*--archive[^]*--effort[^]*--engine[^]*--force[^]*--interval[^]*--limit[^]*--logs[^]*--memory[^]*--model[^]*--no-color[^]*--no-tui[^]*--pause[^]*--pid[^]*--skill[^]*--slack[^]*--temp[^]*--threads[^]*--throttle[^]*--wishes/)
     );
   });
   it('prints the version at the end of the help description', () => {
