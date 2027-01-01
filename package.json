@@ -5,7 +5,7 @@
   },
   "dependencies": {
     "commander": "^15.0.0",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^8.0.0",
     "fs-native-extensions": "^1.6.0",
     "slice-ansi": "^10.0.0"
   },
