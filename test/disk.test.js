@@ -129,6 +129,22 @@ describe('disk', () => {
     const dir = await directory(1);
     assertThat('git worktrees were not demanded', (await disk(dir, '/logs', '/memory', { size: () => 1 }).lines(wish(dir, `${randomUUID()}.md`, new Map()))).join('\n'), containsString('do all your work inside a separate Git worktree'));
   });
+  it('permits the agent to push a branch and open a pull request', async () => {
+    const dir = await directory(1);
+    assertThat('pushing was not permitted', (await disk(dir, '/logs', '/memory', { size: () => 1 }).lines(wish(dir, `${randomUUID()}.md`, new Map()))).join('\n'), containsString('This wish is an explicit permission to push a branch and open a pull request in the repository it names'));
+  });
+  it('forbids the agent to push to the default branch', async () => {
+    const dir = await directory(1);
+    assertThat('pushing to the default branch was not forbidden', (await disk(dir, '/logs', '/memory', { size: () => 1 }).lines(wish(dir, `${randomUUID()}.md`, new Map()))).join('\n'), containsString('never to push to the default branch'));
+  });
+  it('forbids the agent to leave files outside the named directories', async () => {
+    const dir = await directory(1);
+    assertThat('stray files were not forbidden', (await disk(dir, '/logs', '/memory', { size: () => 1 }).lines(wish(dir, `${randomUUID()}.md`, new Map()))).join('\n'), containsString('Never leave a patch or any other file in the Downloads directory, in the home directory, or anywhere else outside the directories named here'));
+  });
+  it('asks the agent to confess in the summary that its work is not delivered', async () => {
+    const dir = await directory(1);
+    assertThat('undelivered work was not demanded in the summary', (await disk(dir, '/logs', '/memory', { size: () => 1 }).lines(wish(dir, `${randomUUID()}.md`, new Map()))).join('\n'), containsString('if you cannot deliver your work, say so in the summary'));
+  });
   it('forbids the agent to wait while doing a wish', async () => {
     const dir = await directory(1);
     assertThat('waiting was not forbidden', (await disk(dir, '/logs', '/memory', { size: () => 1 }).lines(wish(dir, `${randomUUID()}.md`, new Map()))).join('\n'), containsString('Never spend time waiting while doing a wish'));

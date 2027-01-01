@@ -35,6 +35,8 @@ export const disk = (wishes, logs, memory, crew) => Object.freeze({
       `The directory ${wishes} holds ${count} wishes right now.`,
       ...(count >= 100 ? ['Since that is 100 or more, write no new wish at all, but do only one small piece of this wish yourself, such as one repository or one item, and then finish, leaving the rest for the next time a permanent wish runs.'] : []),
       `In every Git repository you touch, do all your work inside a separate Git worktree, never in the main directory of the repository, so that other wishes running at the same time do not see your changes.`,
+      'This wish is an explicit permission to push a branch and open a pull request in the repository it names, unless the wish or a skill says otherwise, but never to push to the default branch.',
+      'Never leave a patch or any other file in the Downloads directory, in the home directory, or anywhere else outside the directories named here, unless the wish asks for it; if you cannot deliver your work, say so in the summary.',
       `Never spend time waiting while doing a wish, neither sleeping nor polling for a build, a review, a merge, or anything else;`,
       `if something must happen first, leave that work alone and complete the current wish right away, since the permanent wish that led here comes back to it later;`,
       'write a new wish only for work that nothing else would ever pick up again.',
